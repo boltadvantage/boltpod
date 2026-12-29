@@ -128,6 +128,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
         checkFirstLaunch();
+        ProfanityBatteryPrompt.showIfNeeded(this);
 
         drawerLayout = findViewById(R.id.drawer_layout);
         navDrawer = findViewById(R.id.navDrawerFragment);

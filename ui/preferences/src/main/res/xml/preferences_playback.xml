@@ -59,6 +59,21 @@
                 android:summary="@string/pref_hardware_previous_button_summary"/>
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/profanity_filter">
+        <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="prefProfanityFilter"
+                android:summary="@string/pref_profanity_filter_sum"
+                android:title="@string/pref_profanity_filter_title"/>
+        <EditTextPreference
+                android:defaultValue="@string/profanity_default_words"
+                android:dependency="prefProfanityFilter"
+                android:dialogMessage="@string/pref_profanity_words_sum"
+                android:key="prefProfanityWords"
+                android:summary="@string/pref_profanity_words_sum"
+                android:title="@string/pref_profanity_words_title"/>
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/queue_label">
         <de.danoeh.antennapod.ui.preferences.preference.MaterialListPreference
                 android:defaultValue="BACK"

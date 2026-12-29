@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="notification_profanity" type="id" />
+    <string name="profanity_default_words" translatable="false">*fuck*, *shit*, bitch*, ass, asses, asshole*, *dumbass*, jackass*, badass*, bastard*, damn*, dammit, goddamn*, goddam, dick, dicks, dickhead*, cock, cocks, cocksucker*, pussy, pussies, piss*, prick, pricks, cunt*, whore*, slut*, twat*</string>
+</resources>

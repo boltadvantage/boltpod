@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import de.danoeh.antennapod.model.MediaMetadataRetrieverCompat;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueue;
+import de.danoeh.antennapod.profanity.ProfanityWorker;
 import de.danoeh.antennapod.ui.chapters.ChapterUtils;
 import org.apache.commons.lang3.StringUtils;
 
@@ -115,6 +116,8 @@ public class MediaDownloadedHandler implements Runnable {
             updatedStatus = new DownloadResult(media.getEpisodeTitle(), media.getId(),
                     FeedMedia.FEEDFILETYPE_FEEDMEDIA, false, DownloadError.ERROR_DB_ACCESS_ERROR, e.getMessage());
         }
+
+        ProfanityWorker.onDownloaded(context, media.getId());
 
         if (item != null && item.getFeed().getState() != Feed.STATE_NOT_SUBSCRIBED) {
             SynchronizationQueue.getInstance().enqueueEpisodeAction(

@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
@@ -20,8 +21,11 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 import de.danoeh.antennapod.net.common.RedirectChecker;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
@@ -42,6 +46,7 @@ import java.util.concurrent.TimeUnit;
 @OptIn(markerClass = UnstableApi.class)
 public class ExoPlayerUtils {
     private static volatile SimpleCache simpleCache;
+    private static volatile ProfanityMuteProcessor profanityMuteProcessor;
 
     @OptIn(markerClass = UnstableApi.class)
     public static ExoPlayer buildPlayer(Context context) {
@@ -50,7 +55,20 @@ public class ExoPlayerUtils {
                     new LeastRecentlyUsedCacheEvictor(100 * 1024 * 1024),
                     new StandaloneDatabaseProvider(context));
         }
+        final ProfanityMuteProcessor muteProcessor = new ProfanityMuteProcessor(context);
+        profanityMuteProcessor = muteProcessor;
         return new ExoPlayer.Builder(context)
+                .setRenderersFactory(new DefaultRenderersFactory(context) {
+                    @Override
+                    protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput,
+                                                       boolean enableAudioOutputPlaybackParameters) {
+                        return new DefaultAudioSink.Builder(context)
+                                .setEnableFloatOutput(enableFloatOutput)
+                                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+                                .setAudioProcessors(new AudioProcessor[] {muteProcessor})
+                                .build();
+                    }
+                })
                 .setLoadControl(new DefaultLoadControl.Builder()
                         .setBufferDurationsMs(
                                 (int) TimeUnit.HOURS.toMillis(1),
@@ -67,6 +85,13 @@ public class ExoPlayerUtils {
                 .setSeekParameters(SeekParameters.EXACT)
                 .setHandleAudioBecomingNoisy(UserPreferences.isPauseOnHeadsetDisconnect())
                 .build();
+    }
+
+    public static void setProfanityMediaId(long mediaId) {
+        ProfanityMuteProcessor muteProcessor = profanityMuteProcessor;
+        if (muteProcessor != null) {
+            muteProcessor.setMediaId(mediaId);
+        }
     }
 
     public static void releaseCache() {

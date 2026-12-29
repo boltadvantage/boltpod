@@ -23,6 +23,7 @@ import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.profanity.ProfanityStore;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
@@ -50,6 +51,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     private final TextView size;
     public final ImageView isInbox;
     public final ImageView isInQueue;
+    private final ImageView isFiltered;
     private final ImageView isVideo;
     public final ImageView isFavorite;
     private final ProgressBar progressBar;
@@ -77,6 +79,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         duration = itemView.findViewById(R.id.txtvDuration);
         progressBar = itemView.findViewById(R.id.progressBar);
         isInQueue = itemView.findViewById(R.id.ivInPlaylist);
+        isFiltered = itemView.findViewById(R.id.ivFiltered);
         isVideo = itemView.findViewById(R.id.ivIsVideo);
         isInbox = itemView.findViewById(R.id.statusInbox);
         isFavorite = itemView.findViewById(R.id.isFavorite);
@@ -105,6 +108,8 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isFavorite.setVisibility(item.isTagged(FeedItem.TAG_FAVORITE) ? View.VISIBLE : View.GONE);
         FavoriteAnimation.animateIfNewlyFavorite(itemView, R.id.isFavorite, item);
         isInQueue.setVisibility(item.isTagged(FeedItem.TAG_QUEUE) ? View.VISIBLE : View.GONE);
+        isFiltered.setVisibility(item.getMedia() != null && item.getMedia().isDownloaded()
+                && ProfanityStore.isProcessed(activity, item.getMedia().getId()) ? View.VISIBLE : View.GONE);
 
         ItemActionButton actionButton = ItemActionButton.forItem(item);
         actionButton.configure(secondaryActionButton, secondaryActionIcon, activity);
@@ -202,6 +207,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isVideo.setVisibility(View.GONE);
         isFavorite.setVisibility(View.GONE);
         isInQueue.setVisibility(View.GONE);
+        isFiltered.setVisibility(View.GONE);
         title.setText("███████");
         pubDate.setText("████");
         duration.setText("████");
@@ -263,6 +269,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     public void hideSeparatorIfNecessary() {
         boolean hasIcons = isInbox.getVisibility() == View.VISIBLE
                 || isInQueue.getVisibility() == View.VISIBLE
+                || isFiltered.getVisibility() == View.VISIBLE
                 || isVideo.getVisibility() == View.VISIBLE
                 || isFavorite.getVisibility() == View.VISIBLE
                 || isInbox.getVisibility() == View.VISIBLE;

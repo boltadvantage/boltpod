@@ -21,6 +21,7 @@ include ':app-wearos'
 
 include ':event'
 include ':model'
+include ':profanity'
 include ':system'
 
 include ':net:common'
