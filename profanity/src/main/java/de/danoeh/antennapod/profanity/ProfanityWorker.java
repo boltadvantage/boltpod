@@ -78,13 +78,24 @@ public class ProfanityWorker extends Worker {
     }
 
     public static void enqueue(@NonNull Context context) {
+        enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE);
+    }
+
+    /**
+     * Processes downloaded episodes that have not been processed yet, unless that is already in progress.
+     */
+    public static void enqueueIfIdle(@NonNull Context context) {
+        enqueue(context, ExistingWorkPolicy.KEEP);
+    }
+
+    private static void enqueue(@NonNull Context context, ExistingWorkPolicy policy) {
         if (!ProfanityStore.isEnabled(context)) {
             return;
         }
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(ProfanityWorker.class)
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 1, TimeUnit.MINUTES)
                 .build();
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK_ID, ExistingWorkPolicy.APPEND_OR_REPLACE, request);
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_ID, policy, request);
     }
 
     @NonNull

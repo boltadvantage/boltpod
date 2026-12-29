@@ -53,6 +53,7 @@ import de.danoeh.antennapod.playback.cast.CastEnabledActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
+import de.danoeh.antennapod.profanity.ProfanityWorker;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
@@ -129,6 +130,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         setContentView(R.layout.main);
         checkFirstLaunch();
         ProfanityBatteryPrompt.showIfNeeded(this);
+        ProfanityWorker.enqueueIfIdle(this);
 
         drawerLayout = findViewById(R.id.drawer_layout);
         navDrawer = findViewById(R.id.navDrawerFragment);
