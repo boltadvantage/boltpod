@@ -154,3 +154,8 @@ if (project.hasProperty("antennaPodPlayPublisherCredentials")) {
         serviceAccountCredentials.set(file(antennaPodPlayPublisherCredentials))
     }
 }
+
+// BoltPod release numbering: increase boltRevision for every BoltPod release
+def boltRevision = 1
+android.defaultConfig.versionCode = android.defaultConfig.versionCode * 100 + boltRevision
+android.defaultConfig.versionNameSuffix = "-bolt${boltRevision}"
