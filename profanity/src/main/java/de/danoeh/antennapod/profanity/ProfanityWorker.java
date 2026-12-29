@@ -48,6 +48,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -152,9 +153,20 @@ public class ProfanityWorker extends Worker {
      * If the files were moved to the same place in the folder of this app, point the database to them.
      */
     private void relinkImportedDownloads(Context context) {
-        String ownFolder = "/" + context.getPackageName() + "/";
-        if (ORIGINAL_APP_FOLDER.equals(ownFolder)) {
+        if (ORIGINAL_APP_FOLDER.equals("/" + context.getPackageName() + "/")) {
             return;
+        }
+        List<File> ownFolders = new ArrayList<>();
+        for (File folder : context.getExternalFilesDirs(null)) {
+            if (folder != null) {
+                ownFolders.add(folder);
+            }
+        }
+        for (File folder : context.getExternalMediaDirs()) {
+            if (folder != null) {
+                new File(folder, "media").mkdirs();
+                ownFolders.add(folder);
+            }
         }
         List<FeedItem> items = DBReader.getEpisodes(0, Integer.MAX_VALUE,
                 new FeedItemFilter(FeedItemFilter.DOWNLOADED), SortOrder.DATE_NEW_OLD);
@@ -164,15 +176,23 @@ public class ProfanityWorker extends Worker {
                     || !media.getLocalFileUrl().contains(ORIGINAL_APP_FOLDER)) {
                 continue;
             }
-            String movedFile = media.getLocalFileUrl().replace(ORIGINAL_APP_FOLDER, ownFolder);
-            if (!new File(movedFile).exists()) {
-                continue;
+            String url = media.getLocalFileUrl();
+            String relativePath = url.substring(url.indexOf(ORIGINAL_APP_FOLDER) + ORIGINAL_APP_FOLDER.length());
+            if (relativePath.startsWith("files/")) {
+                relativePath = relativePath.substring("files/".length());
             }
-            media.setLocalFileUrl(movedFile);
-            try {
-                DBWriter.setFeedMedia(media).get();
-            } catch (ExecutionException | InterruptedException e) {
-                Log.e(TAG, "Unable to relink " + movedFile, e);
+            for (File folder : ownFolders) {
+                File movedFile = new File(folder, relativePath);
+                if (!movedFile.exists()) {
+                    continue;
+                }
+                media.setLocalFileUrl(movedFile.getAbsolutePath());
+                try {
+                    DBWriter.setFeedMedia(media).get();
+                } catch (ExecutionException | InterruptedException e) {
+                    Log.e(TAG, "Unable to relink " + movedFile, e);
+                }
+                break;
             }
         }
     }
