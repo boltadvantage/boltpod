@@ -25,6 +25,7 @@ import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
 import org.greenrobot.eventbus.EventBus;
 import org.json.JSONArray;
@@ -62,6 +63,7 @@ public class ProfanityWorker extends Worker {
     private static final String TAG = "ProfanityWorker";
     private static final String WORK_ID = "ProfanityFilter";
     private static final int SAMPLE_RATE = 16000;
+    private static final String ORIGINAL_APP_FOLDER = "/de.danoeh.antennapod/";
     private boolean foreground = false;
     private int lastProgress = -1;
 
@@ -111,6 +113,7 @@ public class ProfanityWorker extends Worker {
         } catch (ExecutionException | InterruptedException | RuntimeException e) {
             Log.d(TAG, "Running without foreground service: " + e);
         }
+        relinkImportedDownloads(context);
         LibVosk.setLogLevel(LogLevel.WARNINGS);
         Set<Long> skipped = new HashSet<>();
         try (Model model = SpeechModel.open(context)) {
@@ -142,6 +145,36 @@ public class ProfanityWorker extends Worker {
         }
         prune(context);
         return Result.success();
+    }
+
+    /**
+     * After importing an AntennaPod database, downloaded files are still expected in the folder of AntennaPod.
+     * If the files were moved to the same place in the folder of this app, point the database to them.
+     */
+    private void relinkImportedDownloads(Context context) {
+        String ownFolder = "/" + context.getPackageName() + "/";
+        if (ORIGINAL_APP_FOLDER.equals(ownFolder)) {
+            return;
+        }
+        List<FeedItem> items = DBReader.getEpisodes(0, Integer.MAX_VALUE,
+                new FeedItemFilter(FeedItemFilter.DOWNLOADED), SortOrder.DATE_NEW_OLD);
+        for (FeedItem item : items) {
+            FeedMedia media = item.getMedia();
+            if (media == null || media.getLocalFileUrl() == null || media.fileExists()
+                    || !media.getLocalFileUrl().contains(ORIGINAL_APP_FOLDER)) {
+                continue;
+            }
+            String movedFile = media.getLocalFileUrl().replace(ORIGINAL_APP_FOLDER, ownFolder);
+            if (!new File(movedFile).exists()) {
+                continue;
+            }
+            media.setLocalFileUrl(movedFile);
+            try {
+                DBWriter.setFeedMedia(media).get();
+            } catch (ExecutionException | InterruptedException e) {
+                Log.e(TAG, "Unable to relink " + movedFile, e);
+            }
+        }
     }
 
     @Nullable
