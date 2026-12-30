@@ -324,6 +324,9 @@ public class ProfanityWorker extends Worker {
     private boolean transcribe(Context context, Model model, FeedMedia media) throws IOException {
         File part = ProfanityStore.getPartFile(context, media.getId());
         final long resumeMs = Math.max(0, readCheckpoint(part) - 2000);
+        if (resumeMs > 0) {
+            Log.i(TAG, "Media " + media.getId() + " resumes at " + resumeMs / 1000 + " s");
+        }
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
         try (Recognizer recognizer = new Recognizer(model, SAMPLE_RATE);
