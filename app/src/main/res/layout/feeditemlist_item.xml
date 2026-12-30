@@ -138,6 +138,17 @@
                     app:srcCompat="@drawable/ic_profanity_filtered" />
 
                 <TextView
+                    android:id="@+id/txtvFiltering"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:textColor="?attr/colorPrimary"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    style="@style/AntennaPod.TextView.FeedListItemSecondaryTitle"
+                    tools:text="Filtering 42%" />
+
+                <TextView
                     android:id="@+id/separatorIcons"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

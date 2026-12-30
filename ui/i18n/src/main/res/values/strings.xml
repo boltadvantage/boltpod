@@ -464,6 +464,9 @@
     <string name="pref_profanity_words_title">Words to mute</string>
     <string name="pref_profanity_words_sum">Separate words with commas. Use * for any letters, for example damn* also mutes damned.</string>
     <string name="profanity_notification_title">Finding curse words</string>
+    <string name="profanity_notification_progress">%1$d of %2$d episodes done</string>
+    <string name="profanity_banner">Filtering curse words: %1$d of %2$d done · %3$d%%</string>
+    <string name="profanity_filtering_percent">Filtering %1$d%%</string>
     <string name="profanity_filtered_label">Curse words filtered</string>
     <string name="profanity_battery_title">Let the language filter run in the background?</string>
     <string name="profanity_battery_message">New episodes are checked for curse words right after they are downloaded. Allow BoltPod to run in the background without battery restrictions so that episodes are ready when you want to listen.</string>

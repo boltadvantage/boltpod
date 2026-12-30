@@ -10,6 +10,19 @@
     tools:ignore="InconsistentLayout"
     tools:viewBindingIgnore="true">
 
+    <TextView
+        android:id="@+id/profanityBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainer"
+        android:gravity="center"
+        android:paddingBottom="6dp"
+        android:paddingHorizontal="16dp"
+        android:textColor="?attr/colorPrimary"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <!-- InconsistentLayout: Tablet layout does not have a drawer -->
     <!-- viewBindingIgnore: Configurations for main.xml must
             agree on the root element's ID -->

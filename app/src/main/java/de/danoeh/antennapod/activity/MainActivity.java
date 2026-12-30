@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.RelativeLayout;
+import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -53,6 +54,7 @@ import de.danoeh.antennapod.playback.cast.CastEnabledActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
+import de.danoeh.antennapod.profanity.ProfanityProgressEvent;
 import de.danoeh.antennapod.profanity.ProfanityWorker;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
@@ -178,9 +180,17 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_view), (v, insets) -> {
             systemBarInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             updateInsets();
-            return new WindowInsetsCompat.Builder(insets)
-                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
-                    .build();
+            WindowInsetsCompat.Builder builder = new WindowInsetsCompat.Builder(insets)
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE);
+            View banner = findViewById(R.id.profanityBanner);
+            banner.setPadding(banner.getPaddingLeft(), systemBarInsets.top + banner.getPaddingBottom(),
+                    banner.getPaddingRight(), banner.getPaddingBottom());
+            if (banner.getVisibility() == View.VISIBLE) {
+                // The banner already keeps the content below the status bar
+                builder.setInsets(WindowInsetsCompat.Type.statusBars(), Insets.NONE);
+                builder.setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE);
+            }
+            return builder.build();
         });
 
         final FragmentManager fm = getSupportFragmentManager();
@@ -677,6 +687,19 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             } else {
                 finish();
             }
+        }
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN, sticky = true)
+    public void onProfanityProgress(ProfanityProgressEvent event) {
+        TextView banner = findViewById(R.id.profanityBanner);
+        boolean show = event.running && event.total > 0;
+        if (show) {
+            banner.setText(getString(R.string.profanity_banner, event.done, event.total, event.percent));
+        }
+        if (show != (banner.getVisibility() == View.VISIBLE)) {
+            banner.setVisibility(show ? View.VISIBLE : View.GONE);
+            ViewCompat.requestApplyInsets(findViewById(R.id.main_view));
         }
     }
 

@@ -54,6 +54,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -65,8 +68,13 @@ public class ProfanityWorker extends Worker {
     private static final String WORK_ID = "ProfanityFilter";
     private static final int SAMPLE_RATE = 16000;
     private static final String ORIGINAL_APP_FOLDER = "/de.danoeh.antennapod/";
-    private boolean foreground = false;
-    private int lastProgress = -1;
+    private static final int MAX_THREADS = 3;
+    private final Set<Long> claimed = new HashSet<>();
+    private volatile boolean foreground = false;
+    private volatile int done = 0;
+    private volatile int total = 0;
+    private volatile int overallPercent = 0;
+    private long lastPublished = 0;
 
     public ProfanityWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -109,43 +117,71 @@ public class ProfanityWorker extends Worker {
             return Result.success();
         }
         try {
-            setForegroundAsync(createForegroundInfo(null, 0)).get();
+            setForegroundAsync(createForegroundInfo()).get();
             foreground = true;
         } catch (ExecutionException | InterruptedException | RuntimeException e) {
             Log.d(TAG, "Running without foreground service: " + e);
         }
         relinkImportedDownloads(context);
         LibVosk.setLogLevel(LogLevel.WARNINGS);
-        Set<Long> skipped = new HashSet<>();
+        ProfanityProgressEvent.getActive().clear();
+        int threads = Math.max(1, Math.min(MAX_THREADS, Runtime.getRuntime().availableProcessors() / 2));
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
         try (Model model = SpeechModel.open(context)) {
-            while (!isStopped()) {
-                FeedMedia media = findNext(context, skipped);
-                if (media == null) {
-                    break;
-                }
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(executor.submit(() -> processEpisodes(context, model)));
+            }
+            for (Future<?> future : futures) {
                 try {
-                    lastProgress = -1;
-                    if (!transcribe(context, model, media)) {
-                        return Result.retry();
-                    }
-                    if (media.getItem() != null) {
-                        EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(media.getItem()), false));
-                    }
-                } catch (IOException | RuntimeException e) {
-                    Log.e(TAG, "Unable to process " + media.getLocalFileUrl(), e);
-                    skipped.add(media.getId());
-                    markFailed(context, media.getId());
+                    future.get();
+                } catch (ExecutionException | InterruptedException e) {
+                    Log.e(TAG, "Processing was interrupted", e);
                 }
             }
         } catch (IOException e) {
             Log.e(TAG, "Unable to open speech model", e);
             return Result.retry();
+        } finally {
+            executor.shutdownNow();
+            ProfanityProgressEvent.getActive().clear();
+            EventBus.getDefault().postSticky(new ProfanityProgressEvent(false, done, total, 100));
         }
         if (isStopped()) {
             return Result.retry();
         }
         prune(context);
         return Result.success();
+    }
+
+    private void processEpisodes(Context context, Model model) {
+        while (!isStopped()) {
+            FeedMedia media = claimNext(context);
+            if (media == null) {
+                return;
+            }
+            boolean completed = false;
+            try {
+                publishProgress(media, true);
+                long started = System.currentTimeMillis();
+                completed = transcribe(context, model, media);
+                Log.i(TAG, "Media " + media.getId() + " (" + media.getDuration() / 60000 + " min) completed="
+                        + completed + " after " + (System.currentTimeMillis() - started) / 1000 + " s");
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Unable to process " + media.getLocalFileUrl(), e);
+                markFailed(context, media.getId());
+                completed = true;
+            } finally {
+                synchronized (this) {
+                    claimed.remove(media.getId());
+                    ProfanityProgressEvent.getActive().remove(media.getId());
+                    if (completed) {
+                        done++;
+                    }
+                }
+                publishProgress(media, true);
+            }
+        }
     }
 
     /**
@@ -197,20 +233,36 @@ public class ProfanityWorker extends Worker {
         }
     }
 
+    /**
+     * Picks the next episode to process: first the queue in its order, then the other downloads, newest first.
+     */
     @Nullable
-    private FeedMedia findNext(Context context, Set<Long> skipped) {
-        List<FeedItem> items = DBReader.getEpisodes(0, Integer.MAX_VALUE,
-                new FeedItemFilter(FeedItemFilter.DOWNLOADED), SortOrder.DATE_NEW_OLD);
+    private synchronized FeedMedia claimNext(Context context) {
+        List<FeedItem> items = new ArrayList<>(DBReader.getQueue());
+        items.addAll(DBReader.getEpisodes(0, Integer.MAX_VALUE,
+                new FeedItemFilter(FeedItemFilter.DOWNLOADED), SortOrder.DATE_NEW_OLD));
+        Set<Long> seen = new HashSet<>();
+        FeedMedia next = null;
+        int remaining = 0;
         for (FeedItem item : items) {
             FeedMedia media = item.getMedia();
-            if (media == null || !media.fileExists() || skipped.contains(media.getId())
+            if (media == null || !seen.add(media.getId()) || !media.fileExists()
                     || ProfanityStore.getWordsFile(context, media.getId()).exists()
                     || ProfanityStore.getFailedFile(context, media.getId()).exists()) {
                 continue;
             }
-            return media;
+            remaining++;
+            if (next == null && !claimed.contains(media.getId())) {
+                media.setItem(item);
+                next = media;
+            }
         }
-        return null;
+        total = done + remaining;
+        if (next != null) {
+            claimed.add(next.getId());
+            ProfanityProgressEvent.getActive().put(next.getId(), 0);
+        }
+        return next;
     }
 
     private void markFailed(Context context, long mediaId) {
@@ -426,20 +478,48 @@ public class ProfanityWorker extends Worker {
     }
 
     private void updateProgress(FeedMedia media, long positionUs, long durationUs) {
-        int progress = durationUs > 0 ? (int) Math.min(100, positionUs * 100 / durationUs) : 0;
-        if (!foreground || progress == lastProgress) {
+        int progress = durationUs > 0 ? (int) Math.min(99, positionUs * 100 / durationUs) : 0;
+        Integer last = ProfanityProgressEvent.getActive().get(media.getId());
+        if (last != null && last == progress) {
             return;
         }
-        lastProgress = progress;
-        setForegroundAsync(createForegroundInfo(media.getEpisodeTitle(), progress));
+        ProfanityProgressEvent.getActive().put(media.getId(), progress);
+        publishProgress(media, false);
     }
 
-    private ForegroundInfo createForegroundInfo(@Nullable String episodeTitle, int progress) {
+    /**
+     * Tells the user interface how far the search is, overall and for the given episode.
+     */
+    private void publishProgress(FeedMedia media, boolean force) {
+        synchronized (this) {
+            long now = System.currentTimeMillis();
+            if (!force && now - lastPublished < 1000) {
+                return;
+            }
+            lastPublished = now;
+            int percentSum = done * 100;
+            for (int percent : ProfanityProgressEvent.getActive().values()) {
+                percentSum += percent;
+            }
+            overallPercent = total > 0 ? Math.min(100, percentSum / total) : 0;
+            EventBus.getDefault().postSticky(new ProfanityProgressEvent(true, done, total, overallPercent));
+            if (foreground) {
+                setForegroundAsync(createForegroundInfo());
+            }
+        }
+        FeedItem item = media.getItem() == null ? null : DBReader.getFeedItem(media.getItem().getId());
+        if (item != null) {
+            EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(item), false));
+        }
+    }
+
+    private ForegroundInfo createForegroundInfo() {
         Context context = getApplicationContext();
         Notification notification = new NotificationCompat.Builder(context, NotificationUtils.CHANNEL_ID_DOWNLOADING)
                 .setContentTitle(context.getString(R.string.profanity_notification_title))
-                .setContentText(episodeTitle)
-                .setProgress(100, progress, episodeTitle == null)
+                .setContentText(total == 0 ? null
+                        : context.getString(R.string.profanity_notification_progress, done, total))
+                .setProgress(100, overallPercent, total == 0)
                 .setOngoing(true)
                 .setWhen(0)
                 .setOnlyAlertOnce(true)

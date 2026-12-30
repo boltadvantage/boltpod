@@ -23,6 +23,7 @@ import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.profanity.ProfanityProgressEvent;
 import de.danoeh.antennapod.profanity.ProfanityStore;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.MediaType;
@@ -52,6 +53,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     public final ImageView isInbox;
     public final ImageView isInQueue;
     private final ImageView isFiltered;
+    private final TextView filtering;
     private final ImageView isVideo;
     public final ImageView isFavorite;
     private final ProgressBar progressBar;
@@ -80,6 +82,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         progressBar = itemView.findViewById(R.id.progressBar);
         isInQueue = itemView.findViewById(R.id.ivInPlaylist);
         isFiltered = itemView.findViewById(R.id.ivFiltered);
+        filtering = itemView.findViewById(R.id.txtvFiltering);
         isVideo = itemView.findViewById(R.id.ivIsVideo);
         isInbox = itemView.findViewById(R.id.statusInbox);
         isFavorite = itemView.findViewById(R.id.isFavorite);
@@ -110,6 +113,12 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isInQueue.setVisibility(item.isTagged(FeedItem.TAG_QUEUE) ? View.VISIBLE : View.GONE);
         isFiltered.setVisibility(item.getMedia() != null && item.getMedia().isDownloaded()
                 && ProfanityStore.isProcessed(activity, item.getMedia().getId()) ? View.VISIBLE : View.GONE);
+        int filterPercent = item.getMedia() != null && item.getMedia().isDownloaded()
+                ? ProfanityProgressEvent.getPercent(item.getMedia().getId()) : -1;
+        filtering.setVisibility(filterPercent >= 0 ? View.VISIBLE : View.GONE);
+        if (filterPercent >= 0) {
+            filtering.setText(activity.getString(R.string.profanity_filtering_percent, filterPercent));
+        }
 
         ItemActionButton actionButton = ItemActionButton.forItem(item);
         actionButton.configure(secondaryActionButton, secondaryActionIcon, activity);
@@ -208,6 +217,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isFavorite.setVisibility(View.GONE);
         isInQueue.setVisibility(View.GONE);
         isFiltered.setVisibility(View.GONE);
+        filtering.setVisibility(View.GONE);
         title.setText("███████");
         pubDate.setText("████");
         duration.setText("████");
