@@ -25,7 +25,11 @@ import java.util.regex.Pattern;
 public class ProfanityStore {
     public static final String PREF_ENABLED = "prefProfanityFilter";
     public static final String PREF_WORDS = "prefProfanityWords";
+    public static final String PREF_SOUND_ALIKES = "prefProfanitySoundAlikes";
     static final String CHECKPOINT_PREFIX = "#pos ";
+    /** First line of word timings that also contain how sure the recognizer was about each word. */
+    static final String FORMAT_HEADER = "#v2";
+    private static final int UNSURE_BELOW_PERCENT = 90;
     private static final long PADDING_BEFORE_MS = 120;
     private static final long PADDING_AFTER_MS = 80;
 
@@ -62,6 +66,22 @@ public class ProfanityStore {
         return isEnabled(context) && getWordsFile(context, mediaId).exists();
     }
 
+    /**
+     * Returns true if the episode was processed and the stored timings have the current format.
+     */
+    static boolean isCurrent(@NonNull Context context, long mediaId) {
+        File file = getWordsFile(context, mediaId);
+        if (!file.exists()) {
+            return false;
+        }
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), StandardCharsets.UTF_8))) {
+            return FORMAT_HEADER.equals(reader.readLine());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public static void delete(@NonNull Context context, long mediaId) {
         getWordsFile(context, mediaId).delete();
         getFailedFile(context, mediaId).delete();
@@ -75,6 +95,11 @@ public class ProfanityStore {
         if (words == null) {
             words = context.getString(R.string.profanity_default_words);
         }
+        return buildPattern(words);
+    }
+
+    @NonNull
+    private static Pattern buildPattern(@NonNull String words) {
         StringBuilder regex = new StringBuilder();
         for (String entry : words.toLowerCase(Locale.ROOT).split("[,\\s]+")) {
             if (entry.replace("*", "").isEmpty()) {
@@ -111,6 +136,14 @@ public class ProfanityStore {
             return null;
         }
         Pattern pattern = buildPattern(context);
+        boolean useSoundAlikes = PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(PREF_SOUND_ALIKES, true);
+        // Words that are rarely said and are usually a misheard curse word
+        Pattern rareSoundAlikes = useSoundAlikes
+                ? buildPattern(context.getString(R.string.profanity_sound_alikes_rare)) : null;
+        // Common words, only muted when the recognizer was not sure about them
+        Pattern soundAlikes = useSoundAlikes
+                ? buildPattern(context.getString(R.string.profanity_sound_alikes)) : null;
         List<long[]> ranges = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new FileInputStream(file), StandardCharsets.UTF_8))) {
@@ -119,8 +152,14 @@ public class ProfanityStore {
                 if (line.startsWith("#")) {
                     continue;
                 }
-                String[] parts = line.split(" ", 3);
-                if (parts.length < 3 || !pattern.matcher(parts[2]).matches()) {
+                String[] parts = line.split(" ");
+                if (parts.length < 3) {
+                    continue;
+                }
+                boolean unsure = parts.length > 3 && Integer.parseInt(parts[3]) < UNSURE_BELOW_PERCENT;
+                if (!pattern.matcher(parts[2]).matches()
+                        && !(rareSoundAlikes != null && rareSoundAlikes.matcher(parts[2]).matches())
+                        && !(unsure && soundAlikes != null && soundAlikes.matcher(parts[2]).matches())) {
                     continue;
                 }
                 long start = Math.max(0, Long.parseLong(parts[0]) - PADDING_BEFORE_MS);

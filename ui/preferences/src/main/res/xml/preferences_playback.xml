@@ -72,6 +72,12 @@
                 android:key="prefProfanityWords"
                 android:summary="@string/pref_profanity_words_sum"
                 android:title="@string/pref_profanity_words_title"/>
+        <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:dependency="prefProfanityFilter"
+                android:key="prefProfanitySoundAlikes"
+                android:summary="@string/pref_profanity_sound_alikes_sum"
+                android:title="@string/pref_profanity_sound_alikes_title"/>
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/queue_label">

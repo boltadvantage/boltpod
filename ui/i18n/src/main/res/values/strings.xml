@@ -463,6 +463,8 @@
     <string name="pref_profanity_filter_sum">After an episode is downloaded, find curse words in it and silence them during playback</string>
     <string name="pref_profanity_words_title">Words to mute</string>
     <string name="pref_profanity_words_sum">Separate words with commas. Use * for any letters, for example damn* also mutes damned.</string>
+    <string name="pref_profanity_sound_alikes_title">Also mute unclear sound-alikes</string>
+    <string name="pref_profanity_sound_alikes_sum">When the recognizer is unsure about a word that sounds like a curse word, for example \"fought\", mute it too. This can occasionally silence an innocent word.</string>
     <string name="profanity_notification_title">Finding curse words</string>
     <string name="profanity_notification_progress">%1$d of %2$d episodes done</string>
     <string name="profanity_banner">Filtering curse words: %1$d of %2$d done · %3$d%%</string>

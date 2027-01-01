@@ -247,7 +247,7 @@ public class ProfanityWorker extends Worker {
         for (FeedItem item : items) {
             FeedMedia media = item.getMedia();
             if (media == null || !seen.add(media.getId()) || !media.fileExists()
-                    || ProfanityStore.getWordsFile(context, media.getId()).exists()
+                    || ProfanityStore.isCurrent(context, media.getId())
                     || ProfanityStore.getFailedFile(context, media.getId()).exists()) {
                 continue;
             }
@@ -332,6 +332,9 @@ public class ProfanityWorker extends Worker {
         try (Recognizer recognizer = new Recognizer(model, SAMPLE_RATE);
                 Writer writer = new OutputStreamWriter(new FileOutputStream(part, true), StandardCharsets.UTF_8)) {
             recognizer.setWords(true);
+            if (part.length() == 0) {
+                writer.write(ProfanityStore.FORMAT_HEADER + "\n");
+            }
             extractor.setDataSource(media.getLocalFileUrl());
             MediaFormat format = null;
             String mime = null;
@@ -473,7 +476,8 @@ public class ProfanityWorker extends Worker {
                 JSONObject word = result.getJSONObject(i);
                 long start = baseMs + (long) (word.getDouble("start") * 1000);
                 long end = baseMs + (long) (word.getDouble("end") * 1000);
-                writer.write(start + " " + end + " " + word.getString("word") + "\n");
+                writer.write(start + " " + end + " " + word.getString("word")
+                        + " " + Math.round(word.optDouble("conf", 1) * 100) + "\n");
             }
         } catch (JSONException e) {
             Log.e(TAG, "Unexpected recognizer output", e);
