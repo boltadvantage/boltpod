@@ -2,6 +2,6 @@
 <resources>
     <item name="notification_profanity" type="id" />
     <string name="profanity_default_words" translatable="false">*fuck*, *shit*, bitch*, ass, asses, asshole*, *dumbass*, jackass*, badass*, bastard*, damn*, dammit, goddamn*, goddam, dick, dicks, dickhead*, cock, cocks, cocksucker*, pussy, pussies, piss*, prick, pricks, cunt*, whore*, slut*, twat*</string>
-    <string name="profanity_sound_alikes_rare" translatable="false">fought, fock, fuk</string>
-    <string name="profanity_sound_alikes" translatable="false">thought, fork, forks, forked, forking, folk, buck, bucks, bucked, bucking, duck, ducks, ducked, ducking, puck, fox, sheet, sheets, shut, chit</string>
+    <string name="profanity_sound_alikes_rare" translatable="false">fock, fuk</string>
+    <string name="profanity_sound_alikes" translatable="false">fought, thought, fork, forks, forked, forking, folk, buck, bucks, bucked, bucking, duck, ducks, ducked, ducking, puck, fox, sheet, sheets, shut, chit</string>
 </resources>
